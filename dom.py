@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Build the pruning report: a CSV with one verdict per feed, plus a console summary."""
+import csv
+import json
+import os
+import time
+from collections import Counter
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+meta = {r["url"]: r for r in json.load(open(os.path.join(HERE, "feeds_meta.json"), encoding="utf-8"))}
+recs = json.load(open(os.path.join(HERE, "feeds_status.json"), encoding="utf-8"))
+now = time.time()
+DAY = 86400
+
+
+def days(r):
+    return int((now - r["last_pub"]) / DAY) if r["last_pub"] else None
+
+
+rows = []
+for r in recs:
+    m = meta.get(r["url"], {})
+    d = days(r)
+    cats = m.get("cats") or []
+    lang = (m.get("lang") or "")
+    if r["status"] != 200:
+        verdict, why = "dead link", (r["error"] or "")[:80]
+    elif d is None:
+        verdict, why = "unknown", "feed without dates"
+    elif d <= 90:
+        verdict, why = "keep", f"active, last episode {d} days ago"
+    elif d <= 365:
+        verdict, why = "keep?", f"thin, last episode {d} days ago"
+    else:
+        # a DR limited series that finished vs an abandoned show
+        if "api.dr.dk" in r["url"] and d > 400:
+            verdict, why = "finished series", f"DR series, ended {d//365} years ago"
+        else:
+            verdict, why = "unsubscribe", f"dead for {d//30} months"
+    rows.append({
+        "name": r["name"], "status": r["status"], "last_episode": time.strftime("%d/%m/%Y", time.localtime(r["last_pub"])) if r["last_pub"] else "",
+        "days_since": d if d is not None else "", "items": r["items"],
+        "median_min": round(r["median_dur"] / 60) if r["median_dur"] else "",
+        "category": cats[0] if cats else "", "language": lang[:5],
+        "verdict": verdict, "reason": why, "url": r["url"],
+    })
+
+rows.sort(key=lambda x: (x["verdict"] != "unsubscribe", x["days_since"] if isinstance(x["days_since"], int) else -1), reverse=False)
+with open(os.path.join(HERE, "feeds_dom.csv"), "w", encoding="utf-8-sig", newline="", errors="replace") as fh:
+    w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()), delimiter=";")
+    w.writeheader()
+    w.writerows(rows)
+
+c = Counter(r["verdict"] for r in rows)
+print(dict(c))
+print()
+live = [r for r in rows if r["verdict"] == "keep"]
+lc = Counter(r["category"] or "no category" for r in live)
+print("ALIVE (<=90 days) per publisher category:")
+for k, n in lc.most_common():
+    print(f"  {n:4d}  {k}")
+print()
+print("DEAD LINKS (fetch failed):")
+for r in rows:
+    if r["verdict"] == "dead link":
+        print(f"   {r['name'][:50]:50s} {r['reason'][:60]}")
+print()
+unsub = [r for r in rows if r["verdict"] == "unsubscribe"]
+print(f"Unsubscribe candidates: {len(unsub)}")
+for r in sorted(unsub, key=lambda x: x["days_since"], reverse=True)[:40]:
+    print(f"   {r['last_episode']}  {r['name'][:55]}")

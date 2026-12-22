@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Parse a Pocket Casts GDPR export (data.txt) into JSON tables and summary numbers.
+
+Usage:
+    python parse_gdpr.py [data.txt] [parsed_dir]
+"""
+import csv
+import io
+import json
+import os
+import re
+import sys
+from collections import Counter, defaultdict
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "data.txt")
+OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, "parsed")
+
+
+def sections(text):
+    """Split on a 'Name\\n-----\\n' header and return (name, csv_text)."""
+    lines = text.splitlines()
+    idx = [i for i, l in enumerate(lines) if re.fullmatch(r"-{5,}", l.strip()) and i > 0]
+    out = {}
+    for n, a in enumerate(idx):
+        name = lines[a - 1].strip()
+        end = idx[n + 1] - 1 if n + 1 < len(idx) else len(lines)
+        out[name] = "\n".join(lines[a + 1:end]).strip()
+    return out
+
+
+def rows(csv_text):
+    if not csv_text.strip():
+        return []
+    return list(csv.DictReader(io.StringIO(csv_text)))
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    text = open(SRC, encoding="utf-8").read()
+    sec = sections(text)
+    print("sections:", ", ".join(f"{k} ({len(rows(v))})" for k, v in sec.items()))
+
+    pods = rows(sec.get("Podcasts", ""))
+    eps = rows(sec.get("Episodes", ""))
+    hist = rows(sec.get("History", ""))
+    upnext = rows(sec.get("Up Next", ""))
+    for name, data in (("podcasts", pods), ("episodes", eps), ("history", hist), ("upnext", upnext)):
+        json.dump(data, open(os.path.join(OUT, f"{name}.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+
+    print(f"\npodcasts: {len(pods)}  of which active {sum(1 for p in pods if p['deleted?']=='false')}")
+    print(f"episodes: {len(eps)}")
+    print(f"history: {len(hist)}")
+
+    st = Counter(e["playing status"] for e in eps)
+    print("\nepisode status (1 not started, 2 in progress, 3 played):")
+    for k, v in sorted(st.items()):
+        print(f"  status {k}: {v}")
+    print(f"starred: {sum(1 for e in eps if e['starred']=='true')}")
+    print(f"archived / deleted?: {sum(1 for e in eps if e['deleted?']=='true')}")
+
+    # how far each episode was played, as a share of its duration
+    buckets = Counter()
+    tot_sec = 0
+    for e in eps:
+        try:
+            dur = float(e["duration"] or 0)
+            pos = float(e["played up to"] or 0)
+        except ValueError:
+            continue
+        if dur <= 0:
+            continue
+        pct = min(1.0, pos / dur)
+        tot_sec += pos
+        if e["playing status"] == "3" or pct >= 0.95:
+            buckets["finished"] += 1
+        elif pct == 0:
+            buckets["never started"] += 1
+        elif pct < 0.15:
+            buckets["under 15 pct"] += 1
+        elif pct < 0.6:
+            buckets["15-60 pct"] += 1
+        else:
+            buckets["over 60 pct"] += 1
+    print("\nhow far into the episode:")
+    for k, v in buckets.most_common():
+        print(f"  {k}: {v}")
+    print(f"total played time in the table: {tot_sec/3600:.0f} hours ({tot_sec/86400:.1f} days)")
+
+    # history: when is the listening happening
+    hours = Counter()
+    years = Counter()
+    days = Counter()
+    for h in hist:
+        try:
+            ts = int(h["modified at"]) / 1000
+        except (ValueError, KeyError):
+            continue
+        import time as _t
+        lt = _t.localtime(ts)
+        hours[lt.tm_hour] += 1
+        years[_t.strftime("%Y", lt)] += 1
+        days[_t.strftime("%a", lt)] += 1
+    print("\nplays per year (history):")
+    for y in sorted(years):
+        print(f"  {y}: {years[y]}")
+    print("\nplays per hour of the day:")
+    for hh in range(24):
+        bar = "#" * int(hours[hh] / 20)
+        print(f"  {hh:02d}: {hours[hh]:4d} {bar}")
+    print("\nplays per weekday:", dict(days.most_common()))
+
+    # top podcasts from the history
+    per_pod = Counter(h["podcast"] for h in hist)
+    json.dump(per_pod.most_common(40), open(os.path.join(OUT, "top_podcasts.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    print("\ntop 10 podcast uuids by number of history rows:")
+    for u, n in per_pod.most_common(10):
+        titles = [h["title"] for h in hist if h["podcast"] == u][:2]
+        print(f"  {n:5d}  {u}  {titles[0][:45] if titles else ''}")
+
+
+if __name__ == "__main__":
+    main()
