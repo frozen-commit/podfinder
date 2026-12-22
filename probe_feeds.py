@@ -7,6 +7,7 @@ Usage:
 Defaults: podcasts_opml.xml -> feeds_status.json, both next to this script.
 """
 import concurrent.futures as cf
+import datetime
 import email.utils
 import json
 import os
@@ -21,25 +22,41 @@ OPML = os.path.join(HERE, "podcasts_opml.xml")
 OUT = os.path.join(HERE, "feeds_status.json")
 UA = "Mozilla/5.0 (compatible; podfinder/1.0)"
 ITUNES = "{http://www.itunes.com/dtds/podcast-1.0.dtd}"
+ATOM = "{http://www.w3.org/2005/Atom}"
 
 now = time.time()
 
 
 def parse_date(txt):
+    """Parse RFC 2822 (RSS pubDate) and ISO 8601 (Atom) dates to a unix timestamp.
+
+    Naive timestamps get UTC so they do not drift with the machine's timezone.
+    """
     if not txt:
         return None
+    txt = txt.strip()
     try:
-        dt = email.utils.parsedate_to_datetime(txt.strip())
-        if dt is None:
-            return None
-        return dt.timestamp()
-    except Exception:
+        dt = email.utils.parsedate_to_datetime(txt)
+        if dt is not None:
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=datetime.timezone.utc)
+            return dt.timestamp()
+    except (TypeError, ValueError, IndexError):
         pass
-    # ISO fallback
-    for fmt in ("%Y-%m-%dT%H:%M:%S%z", "%Y-%m-%dT%H:%M:%SZ", "%Y-%m-%d"):
+    # ISO 8601 fallback, used by Atom feeds: 2026-12-21T10:00:00Z, with an offset or a fraction
+    iso = txt[:-1] + "+00:00" if txt.endswith(("Z", "z")) else txt
+    try:
+        dt = datetime.datetime.fromisoformat(iso)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=datetime.timezone.utc)
+        return dt.timestamp()
+    except ValueError:
+        pass
+    for fmt in ("%Y-%m-%dT%H:%M:%S", "%Y-%m-%d"):
         try:
-            return time.mktime(time.strptime(txt.strip()[: len("2026-01-01T00:00:00Z")], fmt)) if "%z" not in fmt and "Z" not in fmt else None
-        except Exception:
+            dt = datetime.datetime.strptime(txt, fmt).replace(tzinfo=datetime.timezone.utc)
+            return dt.timestamp()
+        except ValueError:
             continue
     return None
 
@@ -59,6 +76,15 @@ def parse_duration(txt):
     for p in parts:
         secs = secs * 60 + p
     return float(secs)
+
+
+def first_text(el, *tags):
+    """First non-empty text among the given tag names (RSS tags plus namespaced Atom tags)."""
+    for t in tags:
+        v = el.findtext(t)
+        if v and v.strip():
+            return v
+    return None
 
 
 def probe(entry):
@@ -84,23 +110,23 @@ def probe(entry):
         rec["items"] = len(re.findall(rb"<item[ >]", raw)) + len(re.findall(rb"<entry[ >]", raw))
         return rec
 
-    chan = root.find("channel") if root.tag != "feed" else root
+    chan = root.find("channel")
     if chan is None:
-        chan = root
-    rec["feed_title"] = (chan.findtext("title") or "").strip()[:160]
+        chan = root            # Atom: the feed element itself holds the entries
+    rec["feed_title"] = (first_text(chan, "title", ATOM + "title") or "").strip()[:160]
 
-    items = chan.findall("item") or chan.findall("{http://www.w3.org/2005/Atom}entry")
+    items = chan.findall("item") or chan.findall(ATOM + "entry")
     rec["items"] = len(items)
     dates, durs = [], []
     latest = None
     for it in items:
-        d = parse_date(it.findtext("pubDate") or it.findtext("published")
-                       or it.findtext("updated") or it.findtext("{http://www.w3.org/2005/Atom}published"))
+        d = parse_date(first_text(it, "pubDate", "published", "updated",
+                                  ATOM + "published", ATOM + "updated"))
         if d:
             dates.append(d)
             if latest is None or d > latest[0]:
-                latest = (d, (it.findtext("title") or "").strip()[:160])
-        du = parse_duration(it.findtext(ITUNES + "duration") or it.findtext("duration"))
+                latest = (d, (first_text(it, "title", ATOM + "title") or "").strip()[:160])
+        du = parse_duration(first_text(it, ITUNES + "duration", "duration"))
         if du:
             durs.append(du)
     if dates:
