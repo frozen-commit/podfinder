@@ -56,6 +56,8 @@ The feed-health scripts and `parse_gdpr.py` take explicit input and output paths
 
 Feed URLs can contain a private token, and they are written to `feeds_status.json`, `feeds_meta.json` and `feeds_dom.csv` and printed by `analyse.py`. `.gitignore` covers every `.txt`, `.json`, `.csv`, `.zip`, `.xml` and `.opml` file in the repo.
 
+The export does not quote commas in titles, so `parse_gdpr.py` has its own rule for splitting History and Up Next rows. Its tests run with `python -m unittest` from the `gdpr/` folder.
+
 ## What is deliberately not in the repo
 
 - `genres.py`, a keyword bucket classifier. Its pattern list was tuned against one person's real subscriptions, which makes it personal data rather than tooling.
