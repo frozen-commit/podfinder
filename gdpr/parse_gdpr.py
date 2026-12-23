@@ -26,6 +26,8 @@ REQUIRED = {
 }
 SECTIONS = {"Email changes", "Podcasts", "Episodes", "Playlists", "Devices", "Up Next",
             "History", "Folders", "Bookmarks", "Podcast Ratings"}
+# these end in a free-text title and a url, and the export does not quote commas in them
+FREE_TEXT = ("History", "Up Next")
 YEAR_2000_MS = 946_684_800_000
 
 
@@ -52,6 +54,42 @@ def rows(csv_text):
     return list(csv.DictReader(io.StringIO(csv_text)))
 
 
+def free_text_rows(csv_text):
+    """Read a table whose last two columns are title and url. Returns (rows, warnings).
+
+    The export writes no quotes, so a comma in a title looks like a field separator.
+    The columns before the title are split off from the left. The url starts at the
+    first comma followed by http:// or https://, and everything after that is the url.
+    Quotes are plain text here: the csv module would let a title that starts with a
+    quote swallow the rows after it.
+    """
+    lines = [l for l in csv_text.split("\n") if l]
+    if not lines:
+        return [], []
+    header = lines[0].split(",")
+    fixed = len(header) - 2
+    out, short, no_url, unclear = [], 0, 0, 0
+    for line in lines[1:]:
+        parts = line.split(",", fixed)
+        if len(parts) <= fixed:
+            short += 1
+            continue
+        rest = parts.pop()
+        starts = [m.start() for m in re.finditer(r",(?=https?://)", rest, re.IGNORECASE)]
+        if starts:
+            title, url = rest[:starts[0]], rest[starts[0] + 1:]
+            unclear += len(starts) > 1
+        else:
+            title, url = rest.removesuffix(","), ""     # the comma before the empty url field
+            no_url += 1
+        out.append(dict(zip(header, parts + [title, url])))
+    warnings = [f"{n} rows {what}" for n, what in (
+        (short, "are too short and were skipped"),
+        (no_url, "have no http url, the whole text was used as the title"),
+        (unclear, "have more than one possible start of the url, the first was used")) if n]
+    return out, warnings
+
+
 def check(sec):
     """Return a list of the ways the export differs from what the scripts expect."""
     problems = []
@@ -65,8 +103,10 @@ def check(sec):
         missing = [c for c in columns if c not in found]
         if missing:
             problems.append(f"'{name}' has no column {', '.join(missing)}, found: {', '.join(found) or 'none'}")
+        elif name in FREE_TEXT and found[-2:] != ["title", "url"]:
+            problems.append(f"'{name}' does not end with the columns title, url, found: {', '.join(found)}")
     if not problems:
-        hist = rows(sec["History"])
+        hist = free_text_rows(sec["History"])[0]
         stamps = [int(h["modified at"]) for h in hist if (h["modified at"] or "").isdigit()]
         if hist and max(stamps, default=0) < YEAR_2000_MS:
             problems.append("'modified at' in 'History' is not in milliseconds")
@@ -80,17 +120,21 @@ def main():
     if problems:
         sys.exit("The export does not look as expected, nothing was written:\n  " + "\n  ".join(problems))
     os.makedirs(OUT, exist_ok=True)
-    print("sections:", ", ".join(f"{k} ({len(rows(v))})" for k, v in sec.items()))
+    hist, hist_warnings = free_text_rows(sec["History"])
+    upnext, upnext_warnings = free_text_rows(sec["Up Next"])
+    counts = {"History": len(hist), "Up Next": len(upnext)}
+    print("sections:", ", ".join(f"{k} ({counts.get(k, len(rows(v)))})" for k, v in sec.items()))
 
-    for name in REQUIRED:
+    for name, warnings in (("History", hist_warnings), ("Up Next", upnext_warnings)):
+        for w in warnings:
+            print(f"WARNING: '{name}': {w}")
+    for name in ("Podcasts", "Episodes"):
         bad = sum(1 for r in rows(sec[name]) if None in r or None in r.values())
         if bad:
             print(f"WARNING: {bad} rows in '{name}' have the wrong number of columns")
 
     pods = rows(sec["Podcasts"])
     eps = rows(sec["Episodes"])
-    hist = rows(sec["History"])
-    upnext = rows(sec["Up Next"])
     for name, data in (("podcasts", pods), ("episodes", eps), ("history", hist), ("upnext", upnext)):
         json.dump(data, open(os.path.join(OUT, f"{name}.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
