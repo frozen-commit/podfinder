@@ -152,7 +152,7 @@ td.n{{text-align:right;font-variant-numeric:tabular-nums}}
 <h2>Top 20 shows</h2>
 <table><thead><tr><th>#</th><th>Show</th><th class="n">Hours</th><th class="n">Played</th><th class="n">Finished</th><th class="n">Last</th></tr></thead>
 <tbody>{top_rows}</tbody></table>
-<p class="note">Almost everything that was started got finished: {fmt(total_eps)} of {fmt(total_started)} started episodes were played to the end.
+<p class="note">{fmt(total_eps)} of {fmt(total_started)} started episodes were played to the end.
 The numbers cover the episodes still present in the Pocket Casts database. Episodes that were cleaned up are not included.</p>
 </div></body></html>
 """
