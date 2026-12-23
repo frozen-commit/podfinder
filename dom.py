@@ -36,6 +36,10 @@ for r in recs:
     elif r["status"] != 200:
         # 401, 429, 5xx, timeouts and DNS errors say nothing about whether the feed is alive
         verdict, why = "could not check", (r["error"] or f"HTTP {r['status']}")[:80]
+    elif r["error"]:
+        verdict, why = "unknown", r["error"][:80]
+    elif not r["items"]:
+        verdict, why = "unknown", "no episodes"
     elif d is None:
         verdict, why = "unknown", "feed without dates"
     elif d <= 90:

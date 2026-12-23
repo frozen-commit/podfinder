@@ -14,6 +14,7 @@ import xml.etree.ElementTree as ET
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 UA = "Mozilla/5.0 (compatible; podfinder/1.0)"
+MAX_BYTES = 50 * 1024 * 1024  # same limit in probe_feeds.py
 IT = "{http://www.itunes.com/dtds/podcast-1.0.dtd}"
 now = time.time()
 
@@ -29,7 +30,9 @@ def fetch(r):
     out["cats"], out["lang"], out["author"] = [], None, None
     try:
         req = urllib.request.Request(r["url"], headers={"User-Agent": UA})
-        raw = urllib.request.urlopen(req, timeout=25).read(6 * 1024 * 1024)
+        raw = urllib.request.urlopen(req, timeout=25).read(MAX_BYTES + 1)
+        if len(raw) > MAX_BYTES:
+            raise ValueError("feed too large")
         root = ET.fromstring(raw)
         chan = root.find("channel") if root.tag != "feed" else root
         if chan is None:

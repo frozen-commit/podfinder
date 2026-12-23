@@ -23,6 +23,7 @@ OUT = os.path.join(HERE, "feeds_status.json")
 UA = "Mozilla/5.0 (compatible; podfinder/1.0)"
 ITUNES = "{http://www.itunes.com/dtds/podcast-1.0.dtd}"
 ATOM = "{http://www.w3.org/2005/Atom}"
+MAX_BYTES = 50 * 1024 * 1024  # same limit in enrich.py
 
 now = time.time()
 
@@ -97,11 +98,15 @@ def probe(entry):
                                                   "Accept": "application/rss+xml, application/xml, text/xml, */*"})
         with urllib.request.urlopen(req, timeout=25) as r:
             rec["status"] = r.status
-            raw = r.read(12 * 1024 * 1024)
+            raw = r.read(MAX_BYTES + 1)
             rec["bytes"] = len(raw)
     except Exception as exc:  # noqa: BLE001
         rec["status"] = getattr(exc, "code", None)  # HTTPError has the code, network errors do not
         rec["error"] = f"{type(exc).__name__}: {exc}"[:200]
+        return rec
+
+    if len(raw) > MAX_BYTES:
+        rec["error"] = f"feed too large: over {MAX_BYTES // 1024 // 1024} MB"
         return rec
 
     try:

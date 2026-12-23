@@ -62,6 +62,11 @@ print("\n--- FAILED ---")
 for r in fail:
     print(f"  {r['status']}  {r['name'][:55]:55s} {r['url'][:70]}  {r['error'] or ''}")
 
+print("\n--- NO DATE ---")
+for r in nodate:
+    reason = r["error"] or ("feed without dates" if r["items"] else "no episodes")
+    print(f"  {r['name'][:55]:55s} {reason}")
+
 print("\n--- DEAD (over 12 mo) ---")
 for r in sorted(buckets["over 12 mo"], key=lambda x: x["last_pub"]):
     d = time.strftime("%d/%m/%Y", time.localtime(r["last_pub"]))
