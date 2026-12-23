@@ -66,10 +66,8 @@ def main():
     rows = []
     for uuid, d in per.items():
         slug = urllib.parse.unquote(names.get(uuid) or "")
-        if not slug:
-            continue
         rows.append({
-            "show": slug.replace("-", " "),
+            "show": slug.replace("-", " ") or uuid,  # keep the hours when the name is missing
             "hours": d["secs"] / 3600,
             "eps": d["started"],
             "done": d["done"],
