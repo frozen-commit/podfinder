@@ -10,6 +10,7 @@ import statistics
 import sys
 import time
 
+sys.stdout.reconfigure(encoding="utf-8")  # Windows before Python 3.15 cannot write emoji to a redirected file
 HERE = os.path.dirname(os.path.abspath(__file__))
 IN = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "feeds_status.json")
 recs = json.load(open(IN, encoding="utf-8"))

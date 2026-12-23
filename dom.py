@@ -11,6 +11,7 @@ import sys
 import time
 from collections import Counter
 
+sys.stdout.reconfigure(encoding="utf-8")  # Windows before Python 3.15 cannot write emoji to a redirected file
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATUS = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "feeds_status.json")
 META = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, "feeds_meta.json")

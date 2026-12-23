@@ -15,6 +15,7 @@ import urllib.parse
 import time
 from collections import defaultdict
 
+sys.stdout.reconfigure(encoding="utf-8")  # Windows before Python 3.15 cannot write emoji to a redirected file
 HERE = os.path.dirname(os.path.abspath(__file__))
 PARSED = os.path.join(HERE, "parsed")
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "affinity.json")
