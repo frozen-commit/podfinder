@@ -18,7 +18,7 @@ Built for a self-hosted RSS/podcast setup (FreshRSS or similar as backend, OPML 
 | `probe_feeds.py` | an OPML file | `feeds_status.json`: HTTP status, item count, newest/oldest item, median duration |
 | `enrich.py` | `feeds_status.json` | `feeds_meta.json`: publisher category (`itunes:category`), language, author |
 | `analyse.py` | `feeds_status.json` | console report: liveness buckets, cadence, dead list, median length |
-| `dom.py` | both JSON files | `feeds_dom.csv`: one verdict per feed (keep / keep? / finished limited series / unsubscribe / dead link) and a console summary |
+| `dom.py` | both JSON files | `feeds_dom.csv`: one verdict per feed (keep / keep? / finished series / unsubscribe / dead link / could not check / unknown) and a console summary |
 
 ### Listening history
 
@@ -52,7 +52,9 @@ python build_played.py
 python build_stats_page.py ../site
 ```
 
-All scripts also take explicit arguments for input/output paths, so you can keep data outside the checkout.
+The feed-health scripts and `parse_gdpr.py` take explicit input and output paths, so that data can live outside the checkout. The `build_*` scripts take an output path only. `resolve_names.py` and `analyse_shows.py` take no paths. Those five read `parsed/` and `podcast_names.json` from the `gdpr/` folder.
+
+Feed URLs can contain a private token, and they are written to `feeds_status.json`, `feeds_meta.json` and `feeds_dom.csv` and printed by `analyse.py`. `.gitignore` covers every `.txt`, `.json`, `.csv`, `.zip`, `.xml` and `.opml` file in the repo.
 
 ## What is deliberately not in the repo
 

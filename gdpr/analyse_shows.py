@@ -3,9 +3,11 @@
 import csv
 import json
 import os
+import sys
 import time
 from collections import Counter, defaultdict
 
+sys.stdout.reconfigure(encoding="utf-8")  # Windows before Python 3.15 cannot write emoji to a redirected file
 HERE = os.path.dirname(os.path.abspath(__file__))
 P = lambda n: os.path.join(HERE, "parsed", n)
 

@@ -2,27 +2,13 @@ __pycache__/
 *.pyc
 *.log
 
-# user data and generated output
+# user data and generated output: broad on purpose, no tracked file has these types
 *.opml
 *.xml
-feeds_status.json
-feeds_meta.json
-feeds_dom.csv
-analyse.txt
-rapport.md
-
-# ad-hoc analysis output
-gdpr/shows_stats.txt
-gdpr/parsed_stats.txt
-
-# gdpr export and derived files
-gdpr/data.txt
-gdpr/*.txt
-gdpr/*.zip
-gdpr/parsed/
-gdpr/podcast_names.json
-gdpr/affinity.json
-gdpr/played.json
-gdpr/shows_lytning.csv
-gdpr/site/
+*.txt
+*.json
+*.csv
+*.zip
+parsed/
 site/
+rapport.md

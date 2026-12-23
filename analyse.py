@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
-"""Analyse feeds_status.json: liveness buckets, cadence, duplicates, dead list."""
+"""Analyse feeds_status.json: liveness buckets, cadence, duplicates, dead list.
+
+Usage:
+    python analyse.py [feeds_status.json]
+"""
 import json
 import os
 import statistics
+import sys
 import time
 
+sys.stdout.reconfigure(encoding="utf-8")  # Windows before Python 3.15 cannot write emoji to a redirected file
 HERE = os.path.dirname(os.path.abspath(__file__))
-recs = json.load(open(os.path.join(HERE, "feeds_status.json"), encoding="utf-8"))
+IN = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "feeds_status.json")
+recs = json.load(open(IN, encoding="utf-8"))
 now = time.time()
 DAY = 86400
 
@@ -55,6 +62,11 @@ if it:
 print("\n--- FAILED ---")
 for r in fail:
     print(f"  {r['status']}  {r['name'][:55]:55s} {r['url'][:70]}  {r['error'] or ''}")
+
+print("\n--- NO DATE ---")
+for r in nodate:
+    reason = r["error"] or ("feed without dates" if r["items"] else "no episodes")
+    print(f"  {r['name'][:55]:55s} {reason}")
 
 print("\n--- DEAD (over 12 mo) ---")
 for r in sorted(buckets["over 12 mo"], key=lambda x: x["last_pub"]):

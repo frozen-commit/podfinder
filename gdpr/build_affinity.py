@@ -15,6 +15,7 @@ import urllib.parse
 import time
 from collections import defaultdict
 
+sys.stdout.reconfigure(encoding="utf-8")  # Windows before Python 3.15 cannot write emoji to a redirected file
 HERE = os.path.dirname(os.path.abspath(__file__))
 PARSED = os.path.join(HERE, "parsed")
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "affinity.json")
@@ -51,9 +52,7 @@ def main():
 
     shows = {}
     for uuid, d in per.items():
-        slug = urllib.parse.unquote(names.get(uuid) or "")
-        if not slug:
-            continue
+        slug = urllib.parse.unquote(names.get(uuid) or uuid)  # keep the hours when the name is missing
         cur = shows.setdefault(slug, {"hours": 0.0, "started": 0, "done": 0, "last": 0})
         cur["hours"] += d["secs"] / 3600
         cur["started"] += d["started"]
@@ -67,8 +66,8 @@ def main():
     # shows followed but never played: penalise them when scoring
     unplayed = []
     for p in pods:
-        slug = urllib.parse.unquote(names.get(p["uuid"]) or "")
-        if slug and slug not in shows:
+        slug = urllib.parse.unquote(names.get(p["uuid"]) or p["uuid"])
+        if slug not in shows:
             unplayed.append({"slug": slug, "deleted": p["deleted?"] == "true"})
 
     payload = {
