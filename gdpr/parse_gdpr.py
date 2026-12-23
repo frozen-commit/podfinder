@@ -16,6 +16,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "data.txt")
 OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, "parsed")
 
+# what this and the other gdpr scripts read; the export has more sections and columns than these
+REQUIRED = {
+    "Podcasts": ("uuid", "deleted?"),
+    "Episodes": ("uuid", "playing status", "played up to", "duration", "starred", "deleted?"),
+    "History": ("uuid", "podcast", "title", "modified at"),
+    "Up Next": ("podcast", "title"),
+}
+YEAR_2000_MS = 946_684_800_000
+
 
 def sections(text):
     """Split on a 'Name\\n-----\\n' header and return (name, csv_text)."""
@@ -35,16 +44,40 @@ def rows(csv_text):
     return list(csv.DictReader(io.StringIO(csv_text)))
 
 
+def check(sec):
+    """Return a list of the ways the export differs from what the scripts expect."""
+    problems = []
+    for name, columns in REQUIRED.items():
+        if name not in sec:
+            problems.append(f"section '{name}' is missing, found: {', '.join(sec) or 'none'}")
+            continue
+        if name == "Up Next" and not sec[name]:
+            continue            # an empty queue is fine, even without a header row
+        found = csv.DictReader(io.StringIO(sec[name])).fieldnames or []
+        missing = [c for c in columns if c not in found]
+        if missing:
+            problems.append(f"'{name}' has no column {', '.join(missing)}, found: {', '.join(found) or 'none'}")
+    if not problems:
+        hist = rows(sec["History"])
+        stamps = [int(h["modified at"]) for h in hist if (h["modified at"] or "").isdigit()]
+        if hist and max(stamps, default=0) < YEAR_2000_MS:
+            problems.append("'modified at' in 'History' is not in milliseconds")
+    return problems
+
+
 def main():
-    os.makedirs(OUT, exist_ok=True)
     text = open(SRC, encoding="utf-8").read()
     sec = sections(text)
+    problems = check(sec)
+    if problems:
+        sys.exit("The export does not look as expected, nothing was written:\n  " + "\n  ".join(problems))
+    os.makedirs(OUT, exist_ok=True)
     print("sections:", ", ".join(f"{k} ({len(rows(v))})" for k, v in sec.items()))
 
-    pods = rows(sec.get("Podcasts", ""))
-    eps = rows(sec.get("Episodes", ""))
-    hist = rows(sec.get("History", ""))
-    upnext = rows(sec.get("Up Next", ""))
+    pods = rows(sec["Podcasts"])
+    eps = rows(sec["Episodes"])
+    hist = rows(sec["History"])
+    upnext = rows(sec["Up Next"])
     for name, data in (("podcasts", pods), ("episodes", eps), ("history", hist), ("upnext", upnext)):
         json.dump(data, open(os.path.join(OUT, f"{name}.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
