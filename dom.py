@@ -31,8 +31,11 @@ for r in recs:
     d = days(r)
     cats = m.get("cats") or []
     lang = (m.get("lang") or "")
-    if r["status"] != 200:
+    if r["status"] in (404, 410):
         verdict, why = "dead link", (r["error"] or "")[:80]
+    elif r["status"] != 200:
+        # 401, 429, 5xx, timeouts and DNS errors say nothing about whether the feed is alive
+        verdict, why = "could not check", (r["error"] or f"HTTP {r['status']}")[:80]
     elif d is None:
         verdict, why = "unknown", "feed without dates"
     elif d <= 90:
@@ -68,11 +71,13 @@ print("ALIVE (<=90 days) per publisher category:")
 for k, n in lc.most_common():
     print(f"  {n:4d}  {k}")
 print()
-print("DEAD LINKS (fetch failed):")
-for r in rows:
-    if r["verdict"] == "dead link":
-        print(f"   {r['name'][:50]:50s} {r['reason'][:60]}")
-print()
+for heading, verdict in (("DEAD LINKS (404 or 410):", "dead link"),
+                         ("COULD NOT CHECK (other errors, may be alive):", "could not check")):
+    print(heading)
+    for r in rows:
+        if r["verdict"] == verdict:
+            print(f"   {r['name'][:50]:50s} {r['reason'][:60]}")
+    print()
 unsub = [r for r in rows if r["verdict"] == "unsubscribe"]
 print(f"Unsubscribe candidates: {len(unsub)}")
 for r in sorted(unsub, key=lambda x: x["days_since"], reverse=True)[:40]:

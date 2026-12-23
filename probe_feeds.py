@@ -100,6 +100,7 @@ def probe(entry):
             raw = r.read(12 * 1024 * 1024)
             rec["bytes"] = len(raw)
     except Exception as exc:  # noqa: BLE001
+        rec["status"] = getattr(exc, "code", None)  # HTTPError has the code, network errors do not
         rec["error"] = f"{type(exc).__name__}: {exc}"[:200]
         return rec
 
@@ -167,6 +168,9 @@ def main():
     with open(OUT, "w", encoding="utf-8") as fh:
         json.dump(results, fh, ensure_ascii=False, indent=1)
     print(f"done {len(results)} in {time.time()-t0:.0f}s -> {OUT}")
+    failed = sum(1 for r in results if r["status"] != 200)
+    if failed > len(results) / 2:
+        print(f"WARNING: {failed} of {len(results)} feeds failed. Check your own connection before using the result.")
 
 
 if __name__ == "__main__":

@@ -18,7 +18,7 @@ Built for a self-hosted RSS/podcast setup (FreshRSS or similar as backend, OPML 
 | `probe_feeds.py` | an OPML file | `feeds_status.json`: HTTP status, item count, newest/oldest item, median duration |
 | `enrich.py` | `feeds_status.json` | `feeds_meta.json`: publisher category (`itunes:category`), language, author |
 | `analyse.py` | `feeds_status.json` | console report: liveness buckets, cadence, dead list, median length |
-| `dom.py` | both JSON files | `feeds_dom.csv`: one verdict per feed (keep / keep? / finished limited series / unsubscribe / dead link) and a console summary |
+| `dom.py` | both JSON files | `feeds_dom.csv`: one verdict per feed (keep / keep? / finished series / unsubscribe / dead link / could not check / unknown) and a console summary |
 
 ### Listening history
 
