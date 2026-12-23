@@ -24,13 +24,20 @@ REQUIRED = {
     "History": ("uuid", "podcast", "title", "modified at"),
     "Up Next": ("podcast", "title"),
 }
+SECTIONS = {"Email changes", "Podcasts", "Episodes", "Playlists", "Devices", "Up Next",
+            "History", "Folders", "Bookmarks", "Podcast Ratings"}
 YEAR_2000_MS = 946_684_800_000
 
 
 def sections(text):
-    """Split on a 'Name\\n-----\\n' header and return (name, csv_text)."""
-    lines = text.splitlines()
-    idx = [i for i, l in enumerate(lines) if re.fullmatch(r"-{5,}", l.strip()) and i > 0]
+    """Split on a 'Name\\n-----\\n' header and return (name, csv_text).
+
+    A dashed line can also be part of a title, so the line above it must be a known
+    section name, or follow a blank line in case the export gets a new section.
+    """
+    lines = text.split("\n")   # splitlines() also splits on characters such as U+2028
+    idx = [i for i, l in enumerate(lines) if i > 0 and re.fullmatch(r"-{5,}", l.strip())
+           and (lines[i - 1].strip() in SECTIONS or (i > 1 and not lines[i - 2].strip()))]
     out = {}
     for n, a in enumerate(idx):
         name = lines[a - 1].strip()
@@ -67,13 +74,18 @@ def check(sec):
 
 
 def main():
-    text = open(SRC, encoding="utf-8").read()
+    text = open(SRC, encoding="utf-8-sig").read()
     sec = sections(text)
     problems = check(sec)
     if problems:
         sys.exit("The export does not look as expected, nothing was written:\n  " + "\n  ".join(problems))
     os.makedirs(OUT, exist_ok=True)
     print("sections:", ", ".join(f"{k} ({len(rows(v))})" for k, v in sec.items()))
+
+    for name in REQUIRED:
+        bad = sum(1 for r in rows(sec[name]) if None in r or None in r.values())
+        if bad:
+            print(f"WARNING: {bad} rows in '{name}' have the wrong number of columns")
 
     pods = rows(sec["Podcasts"])
     eps = rows(sec["Episodes"])
