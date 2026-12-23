@@ -52,7 +52,9 @@ python build_played.py
 python build_stats_page.py ../site
 ```
 
-All scripts also take explicit arguments for input/output paths, so you can keep data outside the checkout.
+The feed-health scripts and `parse_gdpr.py` take explicit input and output paths, so that data can live outside the checkout. The `build_*` scripts take an output path only. `resolve_names.py` and `analyse_shows.py` take no paths. Those five read `parsed/` and `podcast_names.json` from the `gdpr/` folder.
+
+Feed URLs can contain a private token, and they are written to `feeds_status.json`, `feeds_meta.json` and `feeds_dom.csv` and printed by `analyse.py`. `.gitignore` covers every `.txt`, `.json`, `.csv`, `.zip`, `.xml` and `.opml` file in the repo.
 
 ## What is deliberately not in the repo
 

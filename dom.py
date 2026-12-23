@@ -1,14 +1,22 @@
 #!/usr/bin/env python3
-"""Build the pruning report: a CSV with one verdict per feed, plus a console summary."""
+"""Build the pruning report: a CSV with one verdict per feed, plus a console summary.
+
+Usage:
+    python dom.py [feeds_status.json] [feeds_meta.json] [feeds_dom.csv]
+"""
 import csv
 import json
 import os
+import sys
 import time
 from collections import Counter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-meta = {r["url"]: r for r in json.load(open(os.path.join(HERE, "feeds_meta.json"), encoding="utf-8"))}
-recs = json.load(open(os.path.join(HERE, "feeds_status.json"), encoding="utf-8"))
+STATUS = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "feeds_status.json")
+META = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, "feeds_meta.json")
+OUT = sys.argv[3] if len(sys.argv) > 3 else os.path.join(HERE, "feeds_dom.csv")
+meta = {r["url"]: r for r in json.load(open(META, encoding="utf-8"))}
+recs = json.load(open(STATUS, encoding="utf-8"))
 now = time.time()
 DAY = 86400
 
@@ -46,7 +54,7 @@ for r in recs:
     })
 
 rows.sort(key=lambda x: (x["verdict"] != "unsubscribe", x["days_since"] if isinstance(x["days_since"], int) else -1), reverse=False)
-with open(os.path.join(HERE, "feeds_dom.csv"), "w", encoding="utf-8-sig", newline="", errors="replace") as fh:
+with open(OUT, "w", encoding="utf-8-sig", newline="", errors="replace") as fh:
     w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()), delimiter=";")
     w.writeheader()
     w.writerows(rows)

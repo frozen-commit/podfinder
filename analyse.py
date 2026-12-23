@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
-"""Analyse feeds_status.json: liveness buckets, cadence, duplicates, dead list."""
+"""Analyse feeds_status.json: liveness buckets, cadence, duplicates, dead list.
+
+Usage:
+    python analyse.py [feeds_status.json]
+"""
 import json
 import os
 import statistics
+import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-recs = json.load(open(os.path.join(HERE, "feeds_status.json"), encoding="utf-8"))
+IN = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "feeds_status.json")
+recs = json.load(open(IN, encoding="utf-8"))
 now = time.time()
 DAY = 86400
 
